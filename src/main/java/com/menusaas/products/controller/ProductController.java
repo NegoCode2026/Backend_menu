@@ -30,9 +30,11 @@ public class ProductController {
     public ApiResponse<Page<ProductResponse>> list(
             @RequestParam(required = false) Long categoryId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "50") int size) {
-        return ApiResponse.ok(productService.listMine(categoryId,
-                PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.ASC, "position"))));
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(defaultValue = "false") boolean catalogOnly) {
+        var pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.ASC, "position"));
+        return ApiResponse.ok(catalogOnly ? productService.catalogMine(categoryId, pageable)
+                : productService.listMine(categoryId, pageable));
     }
 
     @Operation(summary = "Obtener un producto")

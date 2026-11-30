@@ -64,14 +64,15 @@ public record PublicMenuResponse(
             String description,
             BigDecimal price,
             String imageUrl,
-            boolean available
+            boolean available,
+            Product.PromotionType promotionType
     ) {
         /**
          * @param imageUrl URL ya resuelta por el llamador (firmada o null).
          */
         public static ProductInfo from(Product p, String imageUrl) {
             return new ProductInfo(
-                    p.getId(), p.getName(), p.getDescription(), p.getPrice(), imageUrl, p.isAvailable());
+                    p.getId(), p.getName(), p.getDescription(), p.getPrice(), imageUrl, p.isAvailable(), p.getPromotionType());
         }
     }
 }

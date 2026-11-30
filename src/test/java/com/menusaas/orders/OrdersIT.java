@@ -683,6 +683,52 @@ class OrdersIT extends BaseIntegrationTest {
         assertThat(unknown.getStatusCode().value()).isEqualTo(404);
     }
 
+    @Test
+    void comboPublicationOrdersAndRestoresEachComponent() throws Exception {
+        var owner = TestHttp.register(rest, objectMapper, "Chef", "chef-combo@test.com", "chef-combo");
+        var other = TestHttp.register(rest, objectMapper, "Otro", "otro-combo@test.com", "otro-combo");
+        long burger = createProduct(owner, "Burger", 20000);
+        long drink = createProduct(owner, "Jugo", 5000);
+        sql.update("update products set track_stock = true, stock_quantity = 5 where id = ?", drink);
+        long ingredient = sql.queryForObject("insert into ingredients (restaurant_id,name,unit,stock_quantity) select restaurant_id,'Pan','und',4 from products where id=? returning id", Long.class, burger);
+        var recipe = rest.exchange("/api/products/" + burger + "/recipe", HttpMethod.PUT,
+                TestHttp.body(objectMapper, List.of(Map.of("ingredientId", ingredient, "quantity", 1)), owner), JsonNode.class);
+        assertThat(recipe.getStatusCode().value()).isEqualTo(200);
+        var lines = List.of(Map.of("productId", burger, "quantity", 1), Map.of("productId", drink, "quantity", 2));
+        var payload = Map.of("name","Menú especial", "type","COMBO", "price",25000, "items",lines);
+        assertThat(rest.postForEntity("/api/promotions", TestHttp.body(objectMapper, payload, other), JsonNode.class)
+                .getStatusCode().value()).isEqualTo(400);
+        var response = rest.postForEntity("/api/promotions", TestHttp.body(objectMapper, payload, owner), JsonNode.class);
+        assertThat(response.getStatusCode().value()).isEqualTo(201);
+        long id = response.getBody().at("/data/id").asLong();
+        String menu = "/api/public/menu/chef-combo";
+        var category = rest.getForEntity(menu, JsonNode.class).getBody().at("/data/categories/0");
+        assertThat(category.get("name").asText()).isEqualTo("Promociones y combos");
+        assertThat(category.at("/products/0/promotionType").asText()).isEqualTo("COMBO");
+        var basket = Map.<String,Object>of("customerName","Mesa", "items",List.of(Map.of("productId",id,"quantity",2)));
+        var purchase = postPublicOrder("chef-combo", basket);
+        assertThat(purchase.getStatusCode().value()).isEqualTo(201);
+        assertThat(purchase.getBody().at("/data/totalAmount").decimalValue()).isEqualByComparingTo("50000");
+        assertThat(sql.queryForObject("select stock_quantity from products where id=?", Integer.class, drink)).isOne();
+        assertThat(sql.queryForObject("select stock_quantity from ingredients where id=?", Integer.class, ingredient)).isEqualTo(2);
+        assertThat(postPublicOrder("chef-combo", basket).getStatusCode().value()).isEqualTo(400);
+        String publication = "/api/promotions/" + id + "/publication";
+        assertThat(rest.exchange(publication, HttpMethod.PUT, TestHttp.body(objectMapper, Map.of("active",false), other), JsonNode.class).getStatusCode().value()).isEqualTo(404);
+        assertThat(rest.exchange(publication, HttpMethod.PUT, TestHttp.body(objectMapper, Map.of("active",false), owner), JsonNode.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(rest.getForEntity(menu, JsonNode.class).getBody().at("/data/categories").toString()).doesNotContain("Menú especial");
+        long order = purchase.getBody().at("/data/id").asLong();
+        assertThat(rest.exchange("/api/orders/" + order + "/status", HttpMethod.PATCH,
+                TestHttp.body(objectMapper, Map.of("status","CANCELLED"), owner), JsonNode.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(sql.queryForObject("select stock_quantity from products where id=?", Integer.class, drink)).isEqualTo(5);
+        assertThat(sql.queryForObject("select stock_quantity from ingredients where id=?", Integer.class, ingredient)).isEqualTo(4);
+        assertThat(postPublicOrder("chef-combo", basket).getStatusCode().value()).isEqualTo(400);
+        var single = Map.of("name","Jugo especial","type","OFFER","price",4000,"items",List.of(Map.of("productId",drink,"quantity",1)));
+        assertThat(rest.postForEntity("/api/promotions",TestHttp.body(objectMapper,single,owner),JsonNode.class).getStatusCode().value()).isEqualTo(201);
+        assertThat(rest.getForEntity(menu, JsonNode.class).getBody().at("/data/categories/0/products/0/promotionType").asText()).isEqualTo("OFFER");
+        sql.update("update products set available = false where id=?", drink);
+        assertThat(rest.getForEntity(menu,JsonNode.class).getBody().at("/data/categories").toString()).doesNotContain("Jugo especial");
+    }
+
     private long createProduct(TestHttp.Session session, String name, int price) throws Exception {
         ResponseEntity<JsonNode> category = rest.exchange("/api/categories", HttpMethod.POST,
                 TestHttp.body(objectMapper, Map.of("name", name + " Cat", "position", 1, "active", true), session),

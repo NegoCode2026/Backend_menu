@@ -31,15 +31,16 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
                                        @Param("restaurantId") Long restaurantId,
                                        @Param("onlyAvailable") boolean onlyAvailable);
 
-    @Query("""
-            select p from Product p
-            where p.restaurantId = :restaurantId and p.available = true
-              and (p.categoryId is null or exists (
-                    select c.id from Category c where c.id = p.categoryId
-                    and c.restaurantId = :restaurantId and c.active = true))
-            order by p.position, p.name, p.id
-            """)
+    @Query(value = "select * from visible_menu_products where restaurant_id = :restaurantId order by position, name, id", nativeQuery = true)
     List<Product> findPublicMenuProductsByRestaurantId(@Param("restaurantId") Long restaurantId);
+
+    @Query(value = "select exists(select 1 from visible_menu_products where restaurant_id = :restaurantId and id = :id)", nativeQuery = true)
+    boolean isVisibleByRestaurantId(@Param("restaurantId") Long restaurantId, @Param("id") Long id);
+
+    List<Product> findByRestaurantIdAndPromotionTypeIsNotNullOrderByIdDesc(Long restaurantId);
+
+    @Query("select p from Product p where p.restaurantId = :restaurantId and p.promotionType is null and (:categoryId is null or p.categoryId = :categoryId) order by p.position, p.id")
+    Page<Product> catalogByRestaurantId(@Param("restaurantId") Long restaurantId, @Param("categoryId") Long categoryId, Pageable pageable);
 
     /**
      * Conteo de productos agrupado por restaurante (panel admin: evita N+1).

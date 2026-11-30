@@ -25,6 +25,25 @@ public class Product implements com.menusaas.shared.tenancy.TenantOwned {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    public enum PromotionType { OFFER, COMBO }
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "promotion_type", length = 8)
+    private PromotionType promotionType;
+
+    @ElementCollection
+    @CollectionTable(name = "promotion_components", joinColumns = @JoinColumn(name = "promotion_id"))
+    @MapKeyColumn(name = "product_id")
+    @Column(name = "quantity", nullable = false)
+    @Builder.Default
+    private java.util.Map<Long, Integer> components = new java.util.LinkedHashMap<>();
+
+    public void requireRegularProduct() {
+        if (promotionType != null) {
+            throw new com.menusaas.shared.api.BadRequestException("Gestiona esta oferta desde Promociones");
+        }
+    }
+
     @Version
     private long version;
 

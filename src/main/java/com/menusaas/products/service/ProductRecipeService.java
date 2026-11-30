@@ -38,6 +38,7 @@ public class ProductRecipeService {
     @Transactional
     public List<RecipeItem> setRecipeMine(Long productId, List<RecipeLineRequest> lines) {
         Product product = findScoped(productId);
+        product.requireRegularProduct();
         inventoryService.deleteRecipeByProduct(productId);
         if (lines == null || lines.isEmpty()) {
             return List.of();
