@@ -36,6 +36,12 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
+    public Page<ProductResponse> catalogMine(Long categoryId, Pageable pageable) {
+        return productRepository.catalogByRestaurantId(SecurityUtils.currentRestaurantId(), categoryId, pageable)
+                .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public ProductResponse getMine(Long id) {
         return toResponse(findScoped(id));
     }
@@ -65,6 +71,7 @@ public class ProductService {
     @Transactional
     public ProductResponse updateMine(Long id, ProductRequest request) {
         Product product = findScoped(id);
+        product.requireRegularProduct();
         validateCategoryBelongsToTenant(request.categoryId(), product.getRestaurantId());
 
         product.setCategoryId(request.categoryId());
@@ -84,6 +91,7 @@ public class ProductService {
     @Transactional
     public void deleteMine(Long id) {
         Product product = findScoped(id);
+        product.requireRegularProduct();
         productRepository.delete(product);
     }
 
@@ -108,6 +116,7 @@ public class ProductService {
     @Transactional
     public ProductResponse setStockMine(Long productId, int newQuantity, MovementReason reason) {
         Product product = findScoped(productId);
+        product.requireRegularProduct();
         int delta = newQuantity - product.getStockQuantity();
         product.setStockQuantity(newQuantity);
         Product saved = productRepository.save(product);
@@ -140,25 +149,49 @@ public class ProductService {
     /** ¿Se puede vender esta cantidad? (con o sin receta). */
     @Transactional(readOnly = true)
     public boolean canFulfill(Long productId, Long restaurantId, int quantity) {
-        return recipeService.canFulfill(productId, restaurantId, quantity);
+        Product item = getByIdAndRestaurantIdOrThrow(productId, restaurantId);
+        if (item.getPromotionType() == null) return recipeService.canFulfill(productId, restaurantId, quantity);
+        return productRepository.isVisibleByRestaurantId(restaurantId, productId)
+                && item.getComponents().entrySet().stream().allMatch(line ->
+                        recipeService.canFulfill(line.getKey(), restaurantId, units(quantity, line.getValue())));
+
     }
 
     /** Descuento por pedido: con receta descuenta ingredientes, sin receta stock propio. */
     @Transactional
     public void deductForOrder(Long productId, Long restaurantId, int quantity, Long orderId) {
-        recipeService.deductForOrder(productId, restaurantId, quantity, orderId);
+        Product item = getByIdAndRestaurantIdOrThrow(productId, restaurantId);
+        if (item.getPromotionType() == null) {
+            recipeService.deductForOrder(productId, restaurantId, quantity, orderId);
+            return;
+        }
+        item.getComponents().forEach((id, count) ->
+                recipeService.deductForOrder(id, restaurantId, units(quantity, count), orderId));
     }
 
     /** Devolución al cancelar: espejo de deductForOrder. */
     @Transactional
     public void restoreForOrder(Long productId, Long restaurantId, int quantity, Long orderId) {
-        recipeService.restoreForOrder(productId, restaurantId, quantity, orderId);
+        Product item = getByIdAndRestaurantIdOrThrow(productId, restaurantId);
+        if (item.getPromotionType() == null) {
+            recipeService.restoreForOrder(productId, restaurantId, quantity, orderId);
+            return;
+        }
+        item.getComponents().forEach((id, count) ->
+                recipeService.restoreForOrder(id, restaurantId, units(quantity, count), orderId));
     }
 
     /** Receta del plato con nombres (para el editor). */
     @Transactional(readOnly = true)
     public java.util.List<com.menusaas.inventory.dto.RecipeItemResponse> getRecipeMine(Long productId) {
         return recipeService.getRecipeMine(productId);
+    }
+
+    private int units(int ordered, int componentQuantity) {
+        if ((long) ordered * componentQuantity > Integer.MAX_VALUE) {
+            throw new com.menusaas.shared.api.BadRequestException("La cantidad solicitada es demasiado grande");
+        }
+        return ordered * componentQuantity;
     }
 
     private Product findScoped(Long id) {

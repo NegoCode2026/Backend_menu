@@ -43,12 +43,20 @@ public class PublicMenuService {
 
         Map<Long, List<PublicMenuResponse.ProductInfo>> byCategory = new HashMap<>();
         List<PublicMenuResponse.ProductInfo> loose = new ArrayList<>();
+        List<PublicMenuResponse.ProductInfo> promotions = new ArrayList<>();
         for (Product product : productService.findPublicMenuProductsByRestaurantId(restaurant.getId())) {
+            if (product.getPromotionType() != null) {
+                promotions.add(toProductInfo(product));
+                continue;
+            }
             var items = product.getCategoryId() == null ? loose
                     : byCategory.computeIfAbsent(product.getCategoryId(), ignored -> new ArrayList<>());
             items.add(toProductInfo(product));
         }
         List<PublicMenuResponse.CategoryInfo> categoryInfos = new ArrayList<>();
+        if (!promotions.isEmpty()) {
+            categoryInfos.add(new PublicMenuResponse.CategoryInfo(-1L, "Promociones y combos", null, -1, promotions));
+        }
         for (Category category : categories) {
             categoryInfos.add(PublicMenuResponse.CategoryInfo.from(category,
                     byCategory.getOrDefault(category.getId(), List.of())));
