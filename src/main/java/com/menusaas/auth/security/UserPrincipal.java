@@ -19,16 +19,27 @@ public class UserPrincipal implements UserDetails {
     private final String email;
     private final String password;
     private final Long restaurantId;
+    private final Long homeRestaurantId;
     private final String role;
     private final boolean active;
 
     private UserPrincipal(Long id, String email, String password, Long restaurantId, String role, boolean active) {
+        this(id, email, password, restaurantId, role, active, restaurantId);
+    }
+
+    private UserPrincipal(Long id, String email, String password, Long restaurantId, String role,
+                          boolean active, Long homeRestaurantId) {
+        this.homeRestaurantId = homeRestaurantId;
         this.id = id;
         this.email = email;
         this.password = password;
         this.restaurantId = restaurantId;
         this.role = role;
         this.active = active;
+    }
+
+    UserPrincipal atBranch(Long branchId) {
+        return new UserPrincipal(id, email, password, branchId, role, active, homeRestaurantId);
     }
 
     public static UserPrincipal from(User user) {

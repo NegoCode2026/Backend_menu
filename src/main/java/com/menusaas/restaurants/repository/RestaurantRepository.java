@@ -27,6 +27,15 @@ public interface RestaurantRepository extends JpaRepository<Restaurant, Long> {
     @Query("select r from Restaurant r where r.id = :id")
     Optional<Restaurant> findByIdForUpdate(@Param("id") Long id);
 
+    java.util.List<Restaurant> findByParentRestaurantIdOrderByName(Long parentRestaurantId);
+
+    @Query("""
+        select count(b) from Restaurant b, Restaurant root
+        where root.id = :home and root.active = true and root.parentRestaurantId is null
+          and b.parentRestaurantId = root.id and b.id = :branch and b.active = true
+        """)
+    long countAccessibleBranches(@Param("home") Long home, @Param("branch") Long branch);
+
     boolean existsBySlug(String slug);
 
     long countByActive(boolean active);

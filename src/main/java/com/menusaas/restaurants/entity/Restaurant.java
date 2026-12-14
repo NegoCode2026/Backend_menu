@@ -27,6 +27,9 @@ public class Restaurant {
     @Column(nullable = false, length = 120)
     private String name;
 
+    @Column(name = "parent_restaurant_id", updatable = false)
+    private Long parentRestaurantId;
+
     @Column(nullable = false, unique = true, length = 120)
     private String slug;
 

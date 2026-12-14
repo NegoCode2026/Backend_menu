@@ -19,6 +19,20 @@ import org.springframework.web.bind.annotation.*;
 public class RestaurantController {
 
     private final RestaurantService restaurantService;
+    private final com.menusaas.restaurants.service.BranchService branches;
+
+    @GetMapping("/branches")
+    @PreAuthorize("hasRole('RESTAURANT_ADMIN')")
+    public ApiResponse<java.util.List<com.menusaas.restaurants.service.BranchService.Site>> branches() {
+        return ApiResponse.ok(branches.list());
+    }
+
+    @PostMapping("/branches")
+    @PreAuthorize("hasRole('RESTAURANT_ADMIN')")
+    public ApiResponse<com.menusaas.restaurants.service.BranchService.Site> createBranch(
+            @Valid @RequestBody RestaurantRequest request) {
+        return ApiResponse.ok(branches.create(request));
+    }
 
     @Operation(summary = "Obtener mi restaurante (del JWT)")
     @GetMapping("/me")
