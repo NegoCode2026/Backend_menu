@@ -63,6 +63,7 @@ app:
   rate-limiting:
     auth-max-per-minute: ${AUTH_RATE_LIMIT_PER_MINUTE:20}
   payments:
+    require-gateway: true
     epayco-public-key: ${EPAYCO_PUBLIC_KEY:}
     epayco-private-key: ${EPAYCO_PRIVATE_KEY:}
     epayco-customer-id: ${EPAYCO_CUSTOMER_ID:}

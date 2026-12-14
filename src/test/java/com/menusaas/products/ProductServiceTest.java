@@ -47,7 +47,8 @@ class ProductServiceTest {
 
     @BeforeEach
     void setUp() {
-        productService = new ProductService(productRepository, categoryService, signedUrlService, inventoryService, recipeService);
+        productService = new ProductService(productRepository, categoryService, signedUrlService, inventoryService, recipeService,
+                org.mockito.Mockito.mock(com.menusaas.shared.audit.SiteAudit.class));
     }
 
     @Test

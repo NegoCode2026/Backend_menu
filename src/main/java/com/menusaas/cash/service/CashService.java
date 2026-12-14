@@ -1,5 +1,7 @@
 package com.menusaas.cash.service;
 
+import com.menusaas.shared.audit.SiteAudit;
+
 import com.menusaas.cash.dto.CashClosingResponse;
 import com.menusaas.cash.dto.CashTodayResponse;
 import com.menusaas.cash.dto.CloseCashRequest;
@@ -31,6 +33,7 @@ public class CashService {
     private final OrderService orderService;
     private final CashClosingRepository closingRepository;
     private final com.menusaas.restaurants.service.RestaurantService restaurants;
+    private final SiteAudit audit;
 
     @Transactional(readOnly = true)
     public CashTodayResponse today() {
@@ -111,7 +114,10 @@ public class CashService {
         closing.setDifference(request.countedCash().subtract(expected.expectedCash()));
         closing.setNotes(request.notes() != null ? request.notes().trim() : null);
         closing.setClosedBy(SecurityUtils.currentUser().getId());
-        return CashClosingResponse.from(closingRepository.save(closing));
+        String action = closing.getId() == null ? "Cierre de caja" : "Corrección de cierre";
+        CashClosing saved = closingRepository.save(closing);
+        audit.record(action, "Caja", saved.getId(), date + " · Diferencia " + closing.getDifference() + " COP");
+        return CashClosingResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
