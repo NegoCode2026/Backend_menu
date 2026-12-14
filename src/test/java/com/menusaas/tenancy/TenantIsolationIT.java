@@ -210,4 +210,30 @@ class TenantIsolationIT extends BaseIntegrationTest {
                 JsonNode.class);
         return product.getBody().get("data").get("id").asLong();
     }
+
+    @Test
+    void branchScopeIsAuthorizedPerRequest() throws Exception {
+        var owner = TestHttp.register(rest, objectMapper, "Central", "central@test.com", "central");
+        var other = TestHttp.register(rest, objectMapper, "Externo", "externo@test.com", "externo");
+        String path = "/api/restaurants/branches";
+        var body = TestHttp.body(objectMapper, Map.of("name", "Norte", "slug", "central-norte"), owner);
+        var created = rest.postForEntity(path, body, JsonNode.class);
+        assertThat(created.getStatusCode().value()).isEqualTo(200);
+        var site = created.getBody().path("data");
+        assertThat(site.path("open").asBoolean(true)).isFalse();
+        assertThat(rest.postForEntity(path, body, JsonNode.class).getStatusCode().value()).isEqualTo(409);
+        var headers = owner.headers();
+        headers.set("X-Tavita-Branch", site.path("id").asText());
+        String me = "/api/restaurants/me";
+        var selected = rest.exchange(me, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
+        assertThat(selected.getBody().at("/data/slug").asText()).isEqualTo("central-norte");
+        assertThat(rest.exchange(me, HttpMethod.GET, owner.get(), JsonNode.class)
+                .getBody().at("/data/slug").asText()).isEqualTo("central");
+        var denied = other.headers();
+        denied.set("X-Tavita-Branch", site.path("id").asText());
+        assertThat(rest.exchange(me, HttpMethod.GET, new HttpEntity<>(denied), JsonNode.class)
+                .getStatusCode().value()).isEqualTo(403);
+        assertThat(rest.exchange(path, HttpMethod.GET, other.get(), JsonNode.class)
+                .getBody().path("data").size()).isEqualTo(1);
+    }
 }

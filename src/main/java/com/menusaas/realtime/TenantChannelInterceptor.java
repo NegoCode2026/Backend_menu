@@ -20,8 +20,10 @@ import java.util.regex.Pattern;
  * podría suscribirse a los pedidos de otro restaurante.
  */
 @Component
+@lombok.RequiredArgsConstructor
 public class TenantChannelInterceptor implements ChannelInterceptor {
 
+    private final com.menusaas.restaurants.service.BranchService branches;
     private static final Pattern TOPIC = Pattern.compile("^/topic/r/(\\d+)/orders$");
 
     @Override
@@ -39,7 +41,8 @@ public class TenantChannelInterceptor implements ChannelInterceptor {
                 throw new ForbiddenException("No autenticado");
             }
             if (!Role.SUPER_ADMIN.equals(principal.getRole())
-                    && (principal.getRestaurantId() == null || principal.getRestaurantId() != topicRid)) {
+                    && (principal.getRestaurantId() == null || principal.getRestaurantId() != topicRid)
+                    && !branches.canAccess(principal, topicRid)) {
                 throw new ForbiddenException("No puede escuchar pedidos de otro restaurante");
             }
         }

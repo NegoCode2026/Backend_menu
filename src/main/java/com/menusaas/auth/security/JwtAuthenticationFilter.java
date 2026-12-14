@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
+
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -25,6 +25,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
 
+    private final com.menusaas.restaurants.service.BranchService branches;
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
     private final CookieService cookieService;
@@ -41,11 +42,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             Long userId = jwtService.parse(token).get("uid", Long.class);
-            UserDetails userDetails = userDetailsService.loadById(userId);
+            UserPrincipal userDetails = userDetailsService.loadById(userId);
 
             if (!userDetails.isEnabled()) {
                 chain.doFilter(request, response);
                 return;
+            }
+
+            String branch = request.getHeader("X-Tavita-Branch");
+            if (branch != null) {
+                if (!branch.matches("[1-9][0-9]{0,17}") || !branches.canAccess(userDetails, Long.valueOf(branch))) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
+                userDetails = userDetails.atBranch(Long.valueOf(branch));
             }
 
             UsernamePasswordAuthenticationToken authentication =
