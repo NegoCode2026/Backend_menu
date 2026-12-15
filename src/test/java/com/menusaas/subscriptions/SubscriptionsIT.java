@@ -31,6 +31,20 @@ class SubscriptionsIT extends BaseIntegrationTest {
     ObjectMapper objectMapper;
 
     @Test
+    void starterEnforcesTablesAndReportsUsage() throws Exception {
+        var session = TestHttp.register(rest, objectMapper, "Quota", "quota@test.com", "quota-test");
+        assertThat(subscribe(session, "STARTER").getStatusCode().is2xxSuccessful()).isTrue();
+        for (int i = 1; i <= 11; i++) {
+            var response = rest.exchange("/api/tables", HttpMethod.POST,
+                    TestHttp.body(objectMapper, Map.of("number", String.valueOf(i)), session), JsonNode.class);
+            assertThat(response.getStatusCode().value()).isEqualTo(i <= 10 ? 201 : 409);
+            if (i == 11) assertThat(response.getBody().path("code").asText()).isEqualTo("PLAN_LIMIT");
+        }
+        var usage = rest.exchange("/api/subscriptions/usage", HttpMethod.GET, session.get(), JsonNode.class);
+        assertThat(usage.getBody().path("data").path("tables").asInt()).isEqualTo(10);
+    }
+
+    @Test
     void subscriptionLifecycle_manualMode() throws Exception {
         TestHttp.Session session = TestHttp.register(rest, objectMapper,
                 "Subs User", "subs@test.com", "subs-test");

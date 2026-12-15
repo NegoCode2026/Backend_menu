@@ -65,7 +65,7 @@ class AdminOperationsIT extends BaseIntegrationTest {
         JsonNode createdData = created.getBody().get("data");
         long restaurantId = createdData.get("id").asLong();
         assertThat(createdData.get("slug").asText()).isEqualTo("plan-libre");
-        assertThat(createdData.get("planName").asText()).isEqualTo("Plan NegoCode");
+        assertThat(createdData.get("planName").asText()).isEqualTo("Tavita Starter");
         assertThat(createdData.get("adminEmail").asText()).isEqualTo("plan-libre-admin@test.com");
         assertThat(createdData.get("userCount").asLong()).isEqualTo(1);
 
@@ -73,7 +73,7 @@ class AdminOperationsIT extends BaseIntegrationTest {
         ResponseEntity<JsonNode> defaultPlan = createRestaurant(superAdmin,
                 "Plan Pro", "plan-pro", "plan-pro-admin@test.com", "PlanProAdmin123!", null);
         assertThat(defaultPlan.getStatusCode().value()).isEqualTo(201);
-        assertThat(defaultPlan.getBody().get("data").get("planName").asText()).isEqualTo("Plan NegoCode");
+        assertThat(defaultPlan.getBody().get("data").get("planName").asText()).isEqualTo("Tavita Starter");
 
         // Crear con planCode inexistente → 400 (antes fallback silencioso)
         ResponseEntity<JsonNode> badPlan = createRestaurant(superAdmin,

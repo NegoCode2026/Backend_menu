@@ -90,6 +90,16 @@ class AuthFlowIT extends BaseIntegrationTest {
     }
 
     @Test
+    void requiresDocumentAcknowledgement() throws Exception {
+        var result = rest.postForEntity("/api/auth/register",
+                TestHttp.body(objectMapper, Map.of("name", "Demo", "email", "legal@example.com",
+                        "password", "StrongPass123!", "restaurantName", "Demo", "slug", "demo-legal"),
+                        new TestHttp.Session(null, null, TestHttp.bootstrapCsrf(rest))), JsonNode.class);
+        assertThat(result.getStatusCode().value()).isEqualTo(400);
+        assertThat(result.getBody().path("fieldErrors").has("acceptPrivacy")).isTrue();
+    }
+
+    @Test
     void duplicateEmailOrSlug_rejected() throws Exception {
         TestHttp.register(rest, objectMapper, "Dup User", "dup@example.com", "dup-burger");
 
