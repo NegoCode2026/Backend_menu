@@ -73,7 +73,8 @@ class OrdersRoleTest {
                 rolePermissionRepository, userPermissionRepository, userService);
         orderService = new OrderService(orderRepository, historyRepository, restaurantService,
                 productService, whatsAppNotificationService, orderEvents, permissions,
-                new OrderPricing(productService), tableService);
+                new OrderPricing(productService), tableService,
+                org.mockito.Mockito.mock(com.menusaas.shared.audit.SiteAudit.class));
         // Sin filas personalizadas: valen los defaults por rol y por persona.
         lenient().when(rolePermissionRepository.findByRestaurantIdAndRole(any(), any()))
                 .thenReturn(List.of());

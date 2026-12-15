@@ -20,6 +20,11 @@ import java.time.Instant;
 @Entity
 @Table(name = "users")
 public class User {
+    @Column(name = "legal_version", length = 40)
+    private String legalVersion;
+    @Column(name = "legal_accepted_at")
+    private Instant legalAcceptedAt;
+
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

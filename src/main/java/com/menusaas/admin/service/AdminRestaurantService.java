@@ -117,8 +117,8 @@ public class AdminRestaurantService {
 
         String planCode = (request.planCode() != null && !request.planCode().isBlank())
                 ? request.planCode().trim()
-                : "NEGOCODE";
-        Plan plan = planRepository.findByCode(planCode)
+                : "STARTER";
+        Plan plan = planRepository.findByCode(planCode).filter(Plan::isActive)
                 .orElseThrow(() -> new BadRequestException("Plan inexistente: " + planCode));
 
         Restaurant restaurant = Restaurant.builder()

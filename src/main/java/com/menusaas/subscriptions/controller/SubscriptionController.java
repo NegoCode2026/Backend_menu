@@ -23,6 +23,27 @@ public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
 
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private Long principalSite() {
+        Long id = com.menusaas.shared.security.SecurityUtils.currentRestaurantId();
+        if (Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT parent_restaurant_id IS NOT NULL FROM restaurants WHERE id=?", Boolean.class, id))) {
+            throw new org.springframework.security.access.AccessDeniedException("Gestiona el plan desde la sede principal.");
+        }
+        return id;
+    }
+
+    @GetMapping("/usage")
+    @PreAuthorize("@permissions.has('SETTINGS_EDIT')")
+    public ApiResponse<java.util.Map<String, Object>> usage() {
+        return ApiResponse.ok(jdbc.queryForMap("""
+            SELECT tavita_usage(id,'sites') AS sites, tavita_usage(id,'tables') AS tables,
+                   tavita_usage(id,'users') AS users, tavita_usage(id,'orders') AS orders,
+                   tavita_usage(id,'bytes') AS bytes FROM restaurants WHERE id=?
+            """, principalSite()));
+    }
+
     @Operation(summary = "Listar planes disponibles")
     @GetMapping("/plans")
     public ApiResponse<List<PlanResponse>> listPlans() {
@@ -33,6 +54,7 @@ public class SubscriptionController {
     @GetMapping("/me")
     @PreAuthorize("@permissions.has('SETTINGS_EDIT')")
     public ApiResponse<SubscriptionResponse> getMine() {
+        principalSite();
         return ApiResponse.ok(subscriptionService.getMySubscription());
     }
 
@@ -40,6 +62,7 @@ public class SubscriptionController {
     @PostMapping("/subscribe")
     @PreAuthorize("@permissions.has('SETTINGS_EDIT')")
     public ApiResponse<SubscribeResult> subscribe(@Valid @RequestBody SubscriptionRequest request) {
+        principalSite();
         return ApiResponse.ok("Suscripción procesada", subscriptionService.subscribe(request));
     }
 
@@ -47,6 +70,7 @@ public class SubscriptionController {
     @PostMapping("/cancel")
     @PreAuthorize("@permissions.has('SETTINGS_EDIT')")
     public ApiResponse<SubscriptionResponse> cancel() {
+        principalSite();
         return ApiResponse.ok("Suscripción cancelada", subscriptionService.cancelMySubscription());
     }
 }

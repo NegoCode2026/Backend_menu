@@ -236,4 +236,50 @@ class TenantIsolationIT extends BaseIntegrationTest {
         assertThat(rest.exchange(path, HttpMethod.GET, other.get(), JsonNode.class)
                 .getBody().path("data").size()).isEqualTo(1);
     }
+
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate sql;
+
+    @Test
+    void reportsCountEachTicketOnceAndScopeActivityToTheSelectedSite() throws Exception {
+        var owner = TestHttp.register(rest, objectMapper, "Grupo", "grupo@report.test", "grupo-report");
+        var stranger = TestHttp.register(rest, objectMapper, "Otro", "otro@report.test", "otro-report");
+        var branch = rest.postForEntity("/api/restaurants/branches", TestHttp.body(objectMapper,
+                Map.of("name", "Sur", "slug", "sur-report"), owner), JsonNode.class).getBody().path("data");
+        long id = branch.path("id").asLong();
+        Long order = sql.queryForObject("""
+                insert into orders(restaurant_id, order_number, customer_name, status, total_amount, tip_amount, delivered_at)
+                values (?, 'A1', 'Mesa', 'DELIVERED', 22000, 2000, '2026-12-13 01:00:00+00') returning id
+                """, Long.class, id);
+        sql.update("""
+                insert into order_items(order_id, product_name, unit_price, quantity, subtotal, unit_cost)
+                values (?, 'Bebida', 5000, 2, 10000, 1000), (?, 'Plato', 10000, 1, 10000, 4000)
+                """, order, order);
+        String report = "/api/reports/branches?from=2026-12-12&to=2026-12-12";
+        var rows = rest.exchange(report, HttpMethod.GET, owner.get(), JsonNode.class).getBody().path("data");
+        assertThat(rows.size()).isEqualTo(2);
+        assertThat(rows.at("/0/orders").asInt()).isEqualTo(1);
+        assertThat(rows.at("/0/sales").asInt()).isEqualTo(20000);
+        assertThat(rows.at("/0/cost").asInt()).isEqualTo(6000);
+        assertThat(rows.at("/0/tips").asInt()).isEqualTo(2000);
+        var other = rest.exchange(report, HttpMethod.GET, stranger.get(), JsonNode.class).getBody().path("data");
+        assertThat(other.size()).isEqualTo(1);
+        assertThat(other.at("/0/sales").asInt()).isZero();
+
+        var headers = owner.headers();
+        headers.set("X-Tavita-Branch", String.valueOf(id));
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        var paid = rest.exchange("/api/orders/" + order + "/pay", HttpMethod.POST,
+                new HttpEntity<>(Map.of("paymentMethod", "CASH"), headers), JsonNode.class);
+        assertThat(paid.getStatusCode().value()).isEqualTo(200);
+        String activity = "/api/reports/activity";
+        var events = rest.exchange(activity, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class)
+                .getBody().path("data");
+        assertThat(events.at("/0/action").asText()).isEqualTo("Cobro");
+        assertThat(events.at("/0/actor").asText()).isEqualTo("grupo@report.test");
+        assertThat(rest.exchange(activity, HttpMethod.GET, owner.get(), JsonNode.class)
+                .getBody().path("data").size()).isZero();
+        assertThat(rest.exchange(activity, HttpMethod.GET, stranger.get(), JsonNode.class)
+                .getBody().path("data").size()).isZero();
+    }
 }

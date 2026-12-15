@@ -20,6 +20,22 @@ import java.time.LocalDate;
 public class ReportController {
 
     private final ProfitReportService profitReportService;
+    private final com.menusaas.reports.service.BranchReportService branchReports;
+    private final com.menusaas.shared.audit.SiteAudit audit;
+
+    @GetMapping("/branches")
+    @PreAuthorize("hasRole('RESTAURANT_ADMIN')")
+    public ApiResponse<java.util.List<com.menusaas.reports.service.BranchReportService.Row>> branches(
+            @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return ApiResponse.ok(branchReports.summary(from, to));
+    }
+
+    @GetMapping("/activity")
+    @PreAuthorize("hasRole('RESTAURANT_ADMIN')")
+    public ApiResponse<java.util.List<com.menusaas.shared.audit.SiteAudit.Entry>> activity(
+            @RequestParam(required = false) Long before) {
+        return ApiResponse.ok(audit.recent(before));
+    }
 
     @Operation(summary = "Utilidades del día/semana/mes (?period=day|week|month&date=YYYY-MM-DD)")
     @GetMapping("/profits")

@@ -39,15 +39,17 @@ class SubscriptionsIT extends BaseIntegrationTest {
         ResponseEntity<JsonNode> plans = rest.exchange("/api/subscriptions/plans", HttpMethod.GET,
                 session.get(), JsonNode.class);
         assertThat(plans.getStatusCode().is2xxSuccessful()).isTrue();
-        assertThat(plans.getBody().get("data").toString()).contains("NEGOCODE");
+        assertThat(plans.getBody().get("data").toString()).contains("STARTER");
 
+        assertThat(plans.getBody().get("data").size()).isEqualTo(4);
+        assertThat(subscribe(session, "ENTERPRISE").getStatusCode().value()).isEqualTo(400);
         // Sin suscripción todavía → 404
         ResponseEntity<JsonNode> none = rest.exchange("/api/subscriptions/me", HttpMethod.GET,
                 session.get(), JsonNode.class);
         assertThat(none.getStatusCode().value()).isEqualTo(404);
 
-        // Suscribirse al plan NEGOCODE (modo manual → activa al instante, sin checkoutSessionId)
-        ResponseEntity<JsonNode> subscribed = subscribe(session, "NEGOCODE");
+        // Suscribirse al plan STARTER (modo manual → activa al instante, sin checkoutSessionId)
+        ResponseEntity<JsonNode> subscribed = subscribe(session, "STARTER");
         assertThat(subscribed.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(subscribed.getBody().get("data").get("subscription").get("status").asText())
                 .isEqualTo("ACTIVE");
@@ -58,7 +60,7 @@ class SubscriptionsIT extends BaseIntegrationTest {
         // La suscripción activa es visible en /me
         ResponseEntity<JsonNode> mine = rest.exchange("/api/subscriptions/me", HttpMethod.GET,
                 session.get(), JsonNode.class);
-        assertThat(mine.getBody().get("data").get("plan").get("code").asText()).isEqualTo("NEGOCODE");
+        assertThat(mine.getBody().get("data").get("plan").get("code").asText()).isEqualTo("STARTER");
 
         // Plan inexistente → 404
         ResponseEntity<JsonNode> bad = subscribe(session, "NO_EXISTE");

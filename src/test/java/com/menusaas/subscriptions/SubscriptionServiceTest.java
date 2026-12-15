@@ -55,7 +55,8 @@ class SubscriptionServiceTest {
                 new AppProperties.Security(false, 3600, 24), new AppProperties.Payments("", "", "", ""),
                 null);
         service = new SubscriptionService(subscriptionRepository, planRepository,
-                new ManualPaymentGateway(appProperties), appProperties);
+                new ManualPaymentGateway(appProperties), appProperties,
+                org.mockito.Mockito.mock(com.menusaas.shared.audit.SiteAudit.class));
     }
 
     private Plan plan(String code, String price) {
@@ -193,6 +194,18 @@ class SubscriptionServiceTest {
 
             assertThatThrownBy(service::getMySubscription)
                     .isInstanceOf(ResourceNotFoundException.class);
+        }
+    }
+
+    @Test
+    void productionRejectsPaidPlanWithoutGateway() {
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "requireGateway", true);
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::currentRestaurantId).thenReturn(1L);
+            when(planRepository.findByCode("PRO")).thenReturn(Optional.of(plan("PRO", "29900")));
+            assertThatThrownBy(() -> service.subscribe(new SubscriptionRequest("PRO")))
+                    .isInstanceOf(com.menusaas.shared.api.BadRequestException.class);
+            verify(subscriptionRepository, never()).save(any());
         }
     }
 }
