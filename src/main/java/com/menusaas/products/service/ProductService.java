@@ -1,5 +1,7 @@
 package com.menusaas.products.service;
 
+import com.menusaas.shared.audit.SiteAudit;
+
 import com.menusaas.categories.service.CategoryService;
 import com.menusaas.inventory.entity.MovementReason;
 import com.menusaas.inventory.service.InventoryService;
@@ -25,6 +27,7 @@ public class ProductService {
     private final SignedUrlService signedUrlService;
     private final InventoryService inventoryService;
     private final ProductRecipeService recipeService;
+    private final SiteAudit audit;
 
     @Transactional(readOnly = true)
     public Page<ProductResponse> listMine(Long categoryId, Pageable pageable) {
@@ -77,6 +80,10 @@ public class ProductService {
         product.setCategoryId(request.categoryId());
         product.setName(request.name().trim());
         if (request.description() != null) product.setDescription(request.description());
+        if (product.getPrice().compareTo(request.price()) != 0) {
+            audit.record("Cambio de precio", "Producto", id,
+                    product.getPrice() + " → " + request.price() + " COP");
+        }
         product.setPrice(request.price());
         if (request.imageUrl() != null) product.setImageUrl(signedUrlService.toStoredValue(request.imageUrl()));
         if (request.available() != null) product.setAvailable(request.available());

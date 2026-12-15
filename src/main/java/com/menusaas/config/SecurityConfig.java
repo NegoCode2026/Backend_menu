@@ -67,6 +67,7 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         // API pública: menús + archivos con URL firmada (expiración + HMAC)
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/subscriptions/plans").permitAll()
                         .requestMatchers("/api/public/**").permitAll()
                         // Auth: login/register/refresh/logout se autentican con credenciales
                         // o con el propio token de la cookie (refresh/logout deben funcionar

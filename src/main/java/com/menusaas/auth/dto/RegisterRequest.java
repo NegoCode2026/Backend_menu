@@ -33,6 +33,9 @@ public record RegisterRequest(
                 message = "El slug solo puede contener minúsculas, números y guiones"
         )
         @Size(max = 120, message = "El slug no puede superar 120 caracteres")
-        String slug
+        String slug,
+        @NotBlank @Pattern(regexp = "1[.]0-borrador") String legalVersion,
+        @jakarta.validation.constraints.AssertTrue boolean acceptTerms,
+        @jakarta.validation.constraints.AssertTrue boolean acceptPrivacy
 ) {
 }

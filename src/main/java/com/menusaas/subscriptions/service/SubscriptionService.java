@@ -1,5 +1,7 @@
 package com.menusaas.subscriptions.service;
 
+import com.menusaas.shared.audit.SiteAudit;
+
 import com.menusaas.config.AppProperties;
 import com.menusaas.shared.api.BadRequestException;
 import com.menusaas.shared.api.ResourceNotFoundException;
@@ -38,6 +40,10 @@ public class SubscriptionService {
     private final PlanRepository planRepository;
     private final PaymentGateway paymentGateway;
     private final AppProperties appProperties;
+    private final SiteAudit audit;
+
+    @org.springframework.beans.factory.annotation.Value("${app.payments.require-gateway:false}")
+    private boolean requireGateway;
 
     @Transactional(readOnly = true)
     public List<PlanResponse> listPlans() {
@@ -68,6 +74,12 @@ public class SubscriptionService {
                 .filter(Plan::isActive)
                 .orElseThrow(() -> new ResourceNotFoundException("Plan no encontrado"));
 
+        if ("ENTERPRISE".equals(plan.getCode())) {
+            throw new BadRequestException("Enterprise requiere una cotización personalizada.");
+        }
+        if (requireGateway && plan.getPriceMonthly().signum() > 0 && !paymentGateway.isConfigured()) {
+            throw new BadRequestException("Los pagos están temporalmente deshabilitados");
+        }
         Subscription pending = subscriptionRepository.findFirstByRestaurantIdAndStatusOrderByCreatedAtDesc(
                         restaurantId, Subscription.STATUS_PENDING)
                 .orElseGet(() -> {
@@ -93,11 +105,14 @@ public class SubscriptionService {
             pending.setProvider(Subscription.PROVIDER_EPAYCO);
             pending.setProviderReference(session.sessionId());
             subscriptionRepository.save(pending);
+            audit.record("Solicitud de plan", "Suscripción", pending.getId(), plan.getCode());
             return new SubscribeResult(toResponse(pending), session.sessionId());
         }
 
         // Modo manual (sin pasarela): activación inmediata.
-        return new SubscribeResult(activate(restaurantId, plan, Subscription.PROVIDER_MANUAL, null), null);
+        var activated = activate(restaurantId, plan, Subscription.PROVIDER_MANUAL, null);
+        audit.record("Activación manual", "Suscripción", activated.id(), plan.getCode());
+        return new SubscribeResult(activated, null);
     }
 
     @Transactional
@@ -106,6 +121,7 @@ public class SubscriptionService {
         Subscription active = subscriptionRepository
                 .findFirstByRestaurantIdAndStatusOrderByCreatedAtDesc(restaurantId, Subscription.STATUS_ACTIVE)
                 .orElseThrow(() -> new ResourceNotFoundException("No hay una suscripción activa"));
+        audit.record("Cancelación", "Suscripción", active.getId(), "Plan " + active.getPlanId());
         active.setStatus(Subscription.STATUS_CANCELLED);
         if (active.getEndsAt() == null) {
             active.setEndsAt(Instant.now());

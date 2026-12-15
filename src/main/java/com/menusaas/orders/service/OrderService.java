@@ -1,5 +1,7 @@
 package com.menusaas.orders.service;
 
+import com.menusaas.shared.audit.SiteAudit;
+
 import com.menusaas.orders.dto.CreateManualOrderRequest;
 import com.menusaas.orders.dto.CreateOrderRequest;
 import com.menusaas.orders.dto.OrderResponse;
@@ -64,6 +66,7 @@ public class OrderService {
     private final PermissionService permissions;
     private final OrderPricing pricing;
     private final TableService tableService;
+    private final SiteAudit audit;
 
     @Transactional
     public OrderResponse createPublicOrder(String slug, CreateOrderRequest request) {
@@ -243,6 +246,7 @@ public class OrderService {
         }
 
         Order updated = orderRepository.save(order);
+        audit.record("Edición de pedido", "Pedido", id, "Total " + updated.getTotalAmount() + " COP");
         log.info("Pedido editado: id={}, num={}", updated.getId(), updated.getOrderNumber());
         return withHistory(updated);
     }
@@ -308,6 +312,7 @@ public class OrderService {
         order.applyStatus(newStatus);
         Order updated = orderRepository.save(order);
         recordStatus(updated.getId(), current, newStatus);
+        audit.record("Cambio de estado", "Pedido", id, current + " → " + newStatus);
         log.info("Estado de pedido actualizado: id={}, num={}, nuevoEstado={}", updated.getId(), updated.getOrderNumber(), newStatus);
 
         // Al cancelar se devuelve el stock descontado al crear el pedido.
@@ -350,6 +355,7 @@ public class OrderService {
         if (order.getPaymentMethod() != null) {
             throw new com.menusaas.shared.api.ConflictException("El pedido ya tiene otro medio de pago registrado");
         }
+        audit.record("Cobro", "Pedido", id, paymentMethod + " · " + order.getTotalAmount() + " COP");
         order.setPaymentMethod(paymentMethod);
         order.setPaidAt(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
         Order updated = orderRepository.save(order);

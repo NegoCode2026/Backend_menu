@@ -109,6 +109,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleIntegrity(DataIntegrityViolationException ex) {
+        String cause = String.valueOf(ex.getMostSpecificCause().getMessage());
+        var resources = java.util.Map.of("sites", "sedes", "tables", "mesas", "users", "usuarios activos",
+                "orders", "pedidos del mes", "bytes", "almacenamiento");
+        for (var entry : resources.entrySet()) {
+            if (cause.contains("TAVITA_LIMIT_" + entry.getKey())) {
+                return build(HttpStatus.CONFLICT, "PLAN_LIMIT", "Alcanzaste el límite de " + entry.getValue()
+                        + ". Revisa tu plan en Configuración desde la sede principal.");
+            }
+        }
         log.warn("Violación de integridad: {}", ex.getMessage());
         return build(HttpStatus.CONFLICT, "DATA_CONFLICT", "La operación viola una restricción de datos");
     }

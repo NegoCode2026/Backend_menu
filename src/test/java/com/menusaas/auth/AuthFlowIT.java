@@ -90,20 +90,30 @@ class AuthFlowIT extends BaseIntegrationTest {
     }
 
     @Test
+    void requiresDocumentAcknowledgement() throws Exception {
+        var result = rest.postForEntity("/api/auth/register",
+                TestHttp.body(objectMapper, Map.of("name", "Demo", "email", "legal@example.com",
+                        "password", "StrongPass123!", "restaurantName", "Demo", "slug", "demo-legal"),
+                        new TestHttp.Session(null, null, TestHttp.bootstrapCsrf(rest))), JsonNode.class);
+        assertThat(result.getStatusCode().value()).isEqualTo(400);
+        assertThat(result.getBody().path("fieldErrors").has("acceptPrivacy")).isTrue();
+    }
+
+    @Test
     void duplicateEmailOrSlug_rejected() throws Exception {
         TestHttp.register(rest, objectMapper, "Dup User", "dup@example.com", "dup-burger");
 
         ResponseEntity<JsonNode> dupEmail = rest.postForEntity("/api/auth/register",
                 TestHttp.body(objectMapper, Map.of(
                         "name", "Dup User 2", "email", "dup@example.com", "password", "StrongPass123!",
-                        "restaurantName", "Other Burger", "slug", "other-burger"),
+                        "acceptTerms", "true", "acceptPrivacy", "true", "legalVersion", "1.0-borrador", "restaurantName", "Other Burger", "slug", "other-burger"),
                         new TestHttp.Session(null, null, TestHttp.bootstrapCsrf(rest))), JsonNode.class);
         assertThat(dupEmail.getStatusCode().value()).isEqualTo(400);
 
         ResponseEntity<JsonNode> dupSlug = rest.postForEntity("/api/auth/register",
                 TestHttp.body(objectMapper, Map.of(
                         "name", "Dup User 3", "email", "dup3@example.com", "password", "StrongPass123!",
-                        "restaurantName", "Other Burger", "slug", "dup-burger"),
+                        "acceptTerms", "true", "acceptPrivacy", "true", "legalVersion", "1.0-borrador", "restaurantName", "Other Burger", "slug", "dup-burger"),
                         new TestHttp.Session(null, null, TestHttp.bootstrapCsrf(rest))), JsonNode.class);
         assertThat(dupSlug.getStatusCode().value()).isEqualTo(409);
     }
@@ -113,7 +123,7 @@ class AuthFlowIT extends BaseIntegrationTest {
         ResponseEntity<JsonNode> response = rest.postForEntity("/api/auth/register",
                 TestHttp.body(objectMapper, Map.of(
                         "name", "Weak User", "email", "weak@example.com", "password", "123",
-                        "restaurantName", "Weak Burger", "slug", "weak-burger"),
+                        "acceptTerms", "true", "acceptPrivacy", "true", "legalVersion", "1.0-borrador", "restaurantName", "Weak Burger", "slug", "weak-burger"),
                         new TestHttp.Session(null, null, TestHttp.bootstrapCsrf(rest))), JsonNode.class);
         assertThat(response.getStatusCode().is4xxClientError()).isTrue();
     }
@@ -123,7 +133,7 @@ class AuthFlowIT extends BaseIntegrationTest {
         ResponseEntity<JsonNode> response = rest.postForEntity("/api/auth/register",
                 TestHttp.body(objectMapper, Map.of(
                         "name", "NoSym User", "email", "nosym@example.com", "password", "StrongPass123",
-                        "restaurantName", "NoSym Burger", "slug", "nosym-burger"),
+                        "acceptTerms", "true", "acceptPrivacy", "true", "legalVersion", "1.0-borrador", "restaurantName", "NoSym Burger", "slug", "nosym-burger"),
                         new TestHttp.Session(null, null, TestHttp.bootstrapCsrf(rest))), JsonNode.class);
         assertThat(response.getStatusCode().is4xxClientError()).isTrue();
     }

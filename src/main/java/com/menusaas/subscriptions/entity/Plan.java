@@ -33,6 +33,12 @@ public class Plan {
 
     @Column(name = "price_monthly", nullable = false, precision = 12, scale = 2)
     private BigDecimal priceMonthly;
+    private Integer sitesLimit;
+    private Integer tablesLimit;
+    private Integer usersLimit;
+    private Integer ordersLimit;
+    private Integer storageGb;
+
 
     @Column(nullable = false)
     private boolean active = true;

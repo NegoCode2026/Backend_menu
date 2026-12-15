@@ -45,7 +45,8 @@ class CashServiceTest {
     @BeforeEach
     void setUp() {
         when(restaurants.businessZone(1L)).thenReturn(java.time.ZoneId.of("America/Bogota"));
-        service = new CashService(orderService, closingRepository, restaurants);
+        service = new CashService(orderService, closingRepository, restaurants,
+                org.mockito.Mockito.mock(com.menusaas.shared.audit.SiteAudit.class));
     }
 
     private Order delivered(String total, PaymentMethod method) {

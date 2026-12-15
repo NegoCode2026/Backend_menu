@@ -67,7 +67,7 @@ public final class TestHttp {
                         "name", name,
                         "email", email,
                         "password", "StrongPass123!",
-                        "restaurantName", "Rest " + name,
+                        "acceptTerms", "true", "acceptPrivacy", "true", "legalVersion", "1.0-borrador", "restaurantName", "Rest " + name,
                         "slug", slug
                 ), new Session(null, null, xsrf)), JsonNode.class);
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();

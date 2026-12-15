@@ -85,6 +85,7 @@ public class AuthService {
                 .password(passwordEncoder.encode(request.password()))
                 .role(role)
                 .restaurant(restaurant)
+                .legalVersion(request.legalVersion()).legalAcceptedAt(Instant.now())
                 .active(true)
                 .build();
         user = userRepository.save(user);
